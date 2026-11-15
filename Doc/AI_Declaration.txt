@@ -1,0 +1,59 @@
+============================================================
+           AI USAGE DECLARATION
+============================================================
+
+Name: Md. Moniruzzaman Hridoy
+Student ID: 21201316
+Assignment: Project Milestone 1 (Wireframe & Schema Diagram)
+Date: 2026-11-15
+
+------------------------------------------------------------
+1. AI TOOLS USED (check all that apply)
+------------------------------------------------------------
+[ ] None
+[ ] ChatGPT
+[ ] GitHub Copilot
+[X] Google Gemini
+[ ] Claude
+[ ] Cursor
+[ ] Other: ________________
+
+------------------------------------------------------------
+2. PURPOSE OF AI USE (check all that apply)
+------------------------------------------------------------
+[X] Learning/understanding concepts
+[ ] Debugging my code
+[ ] Generating code snippets
+[ ] Writing text content
+[X] Design/styling ideas
+[ ] Image generation
+[X] Other: Database ER schema design and UI/UX workflow planning
+
+------------------------------------------------------------
+3. DESCRIPTION OF AI USE
+------------------------------------------------------------
+Briefly describe what you used AI for and how:
+Google Gemini was utilized as a collaborator during the planning and design phase of Project Milestone 1 for the "MedTrack" application. Specifically, AI assisted in:
+1. Formulating and validating the relational database ER schema using standard Information Engineering (IE) / Crow's Foot notation (covering Users, Prescriptions, Medications, Schedules, Inventory, and Adherence Logs).
+2. Structuring low-fidelity wireframe blueprints and generating professional high-fi dark-mode UI screen layouts in Figma for core user flows (Authentication, Patient Dashboard, OCR Scanner, Daily Schedule, and Inventory/Analytics).
+
+------------------------------------------------------------
+4. AI-ASSISTED SECTIONS
+------------------------------------------------------------
+List specific files/sections where AI helped significantly:
+
+File: Doc/medtracker.png Section: Relational Database ER Schema Diagram
+File: Figma Workspaces Section: Low-Fidelity Structural Wireframe Flows
+File: Figma Workspaces Section: High-Fidelity Dark-Mode UI/UX Screens
+
+------------------------------------------------------------
+5. DECLARATION
+------------------------------------------------------------
+I declare that:
+- This disclosure is complete and accurate
+- I understand all code in my submission
+- I can explain and modify my work if asked
+- I take full responsibility for my submission
+
+Signature: Md. Moniruzzaman Hridoy
+Date: 2026-11-15
