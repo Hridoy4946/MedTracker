@@ -1,0 +1,221 @@
+import 'package:intl/intl.dart';
+import 'package:path/path.dart';
+import 'package:sqflite/sqflite.dart';
+
+class DatabaseHelper {
+  static final DatabaseHelper instance = DatabaseHelper._init();
+  static Database? _database;
+
+  DatabaseHelper._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    _database = await _initDB('medtrack.db');
+    return _database!;
+  }
+
+  Future<Database> _initDB(String filePath) async {
+    final dbPath = await getDatabasesPath();
+    final path = join(dbPath, filePath);
+    return await openDatabase(
+      path,
+      version: 1,
+      onConfigure: (db) async => await db.execute('PRAGMA foreign_keys = ON'),
+      onCreate: _createDB,
+    );
+  }
+
+  Future<void> _createDB(Database db, int version) async {
+    await db.execute('''
+      CREATE TABLE USERS (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT UNIQUE NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE CAREGIVER_PATIENTS (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        caregiver_id INTEGER NOT NULL,
+        patient_id INTEGER NOT NULL,
+        FOREIGN KEY (caregiver_id) REFERENCES USERS (id),
+        FOREIGN KEY (patient_id) REFERENCES USERS (id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE PRESCRIPTIONS (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id INTEGER NOT NULL,
+        image_url TEXT,
+        scanned_text TEXT,
+        uploaded_at TEXT NOT NULL,
+        FOREIGN KEY (patient_id) REFERENCES USERS (id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE MEDICATIONS (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        prescription_id INTEGER,
+        patient_id INTEGER NOT NULL,
+        medicine_name TEXT NOT NULL,
+        dosage TEXT NOT NULL,
+        frequency TEXT NOT NULL,
+        meal_timing TEXT NOT NULL,
+        start_date TEXT NOT NULL,
+        duration_days INTEGER NOT NULL,
+        FOREIGN KEY (prescription_id) REFERENCES PRESCRIPTIONS (id),
+        FOREIGN KEY (patient_id) REFERENCES USERS (id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE MEDICATION_SCHEDULES (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        medication_id INTEGER NOT NULL,
+        patient_id INTEGER NOT NULL,
+        scheduled_time TEXT NOT NULL,
+        status TEXT NOT NULL,
+        taken_at TEXT,
+        FOREIGN KEY (medication_id) REFERENCES MEDICATIONS (id),
+        FOREIGN KEY (patient_id) REFERENCES USERS (id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE INVENTORY (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id INTEGER NOT NULL,
+        medication_id INTEGER NOT NULL,
+        current_pill_count INTEGER NOT NULL,
+        low_stock_threshold INTEGER NOT NULL,
+        last_refill_date TEXT NOT NULL,
+        FOREIGN KEY (patient_id) REFERENCES USERS (id),
+        FOREIGN KEY (medication_id) REFERENCES MEDICATIONS (id)
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE ADHERENCE_LOGS (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        total_due INTEGER NOT NULL,
+        total_taken INTEGER NOT NULL,
+        total_skipped INTEGER NOT NULL,
+        compliance_rate REAL NOT NULL,
+        FOREIGN KEY (patient_id) REFERENCES USERS (id)
+      )
+    ''');
+  }
+
+  Future<void> seedDemoDataForPatient(int patientId) async {
+    final db = await database;
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    final existing = await db.query(
+      'MEDICATIONS',
+      where: 'patient_id = ?',
+      whereArgs: [patientId],
+    );
+    if (existing.isNotEmpty) return;
+
+    await db.transaction((txn) async {
+      final rxId = await txn.insert('PRESCRIPTIONS', {
+        'patient_id': patientId,
+        'image_url': 'sample_rx',
+        'scanned_text': 'Metformin 500mg Twice Daily\nLisinopril 10mg Once Daily\nAtorvastatin 20mg Evening',
+        'uploaded_at': DateTime.now().toIso8601String(),
+      });
+
+      final med1 = await txn.insert('MEDICATIONS', {
+        'prescription_id': rxId,
+        'patient_id': patientId,
+        'medicine_name': 'Metformin',
+        'dosage': '500 mg',
+        'frequency': 'Twice Daily',
+        'meal_timing': 'After Meal',
+        'start_date': today,
+        'duration_days': 30,
+      });
+
+      final med2 = await txn.insert('MEDICATIONS', {
+        'prescription_id': rxId,
+        'patient_id': patientId,
+        'medicine_name': 'Lisinopril',
+        'dosage': '10 mg',
+        'frequency': 'Once Daily',
+        'meal_timing': 'With Water',
+        'start_date': today,
+        'duration_days': 30,
+      });
+
+      final med3 = await txn.insert('MEDICATIONS', {
+        'prescription_id': rxId,
+        'patient_id': patientId,
+        'medicine_name': 'Atorvastatin',
+        'dosage': '20 mg',
+        'frequency': 'Once Daily',
+        'meal_timing': 'After Meal',
+        'start_date': today,
+        'duration_days': 30,
+      });
+
+      await txn.insert('MEDICATION_SCHEDULES', {
+        'medication_id': med1,
+        'patient_id': patientId,
+        'scheduled_time': '$today 08:00',
+        'status': 'Taken',
+        'taken_at': '$today 08:05',
+      });
+      await txn.insert('MEDICATION_SCHEDULES', {
+        'medication_id': med2,
+        'patient_id': patientId,
+        'scheduled_time': '$today 08:30',
+        'status': 'Taken',
+        'taken_at': '$today 08:32',
+      });
+      await txn.insert('MEDICATION_SCHEDULES', {
+        'medication_id': med3,
+        'patient_id': patientId,
+        'scheduled_time': '$today 19:30',
+        'status': 'Taken',
+        'taken_at': '$today 19:35',
+      });
+      await txn.insert('MEDICATION_SCHEDULES', {
+        'medication_id': med1,
+        'patient_id': patientId,
+        'scheduled_time': '$today 20:00',
+        'status': 'Pending',
+        'taken_at': null,
+      });
+
+      await txn.insert('INVENTORY', {
+        'patient_id': patientId,
+        'medication_id': med1,
+        'current_pill_count': 24,
+        'low_stock_threshold': 10,
+        'last_refill_date': today,
+      });
+      await txn.insert('INVENTORY', {
+        'patient_id': patientId,
+        'medication_id': med3,
+        'current_pill_count': 6,
+        'low_stock_threshold': 10,
+        'last_refill_date': today,
+      });
+      await txn.insert('INVENTORY', {
+        'patient_id': patientId,
+        'medication_id': med2,
+        'current_pill_count': 18,
+        'low_stock_threshold': 10,
+        'last_refill_date': today,
+      });
+    });
+  }
+}
