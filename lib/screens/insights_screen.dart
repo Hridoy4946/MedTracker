@@ -56,9 +56,29 @@ class InsightsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   if (items.isEmpty)
-                    const Text(
-                      'No inventory items yet.',
-                      style: TextStyle(color: AppTheme.textSecondary),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardElevated,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Column(
+                        children: [
+                          Icon(Icons.inventory_2_outlined, color: AppTheme.textSecondary, size: 36),
+                          SizedBox(height: 8),
+                          Text(
+                            'Medicine cabinet is empty',
+                            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Scan a prescription to track pill counts, low stock alerts, and quick refills.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
+                          ),
+                        ],
+                      ),
                     )
                   else
                     ...items.map((item) {
@@ -116,8 +136,24 @@ class InsightsScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 4),
                             TextButton(
-                              onPressed: () => provider.refillMedication(item['id'] as int, 15),
-                              child: const Text('+15', style: TextStyle(color: AppTheme.emerald)),
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 44),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              onPressed: () async {
+                                await provider.refillMedication(item['id'] as int, 15);
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text('Added 15 pills to ${item['medicine_name']}'),
+                                        duration: const Duration(seconds: 2),
+                                      ),
+                                    );
+                                }
+                              },
+                              child: const Text('+15', style: TextStyle(color: AppTheme.emerald, fontWeight: FontWeight.w700)),
                             ),
                           ],
                         ),
@@ -143,7 +179,9 @@ class InsightsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${(provider.complianceRate * 100).round()}% compliance (${provider.totalTakenToday}/${provider.totalDueToday} today)',
+                    provider.totalDueToday == 0
+                        ? '0% compliance (No doses scheduled today)'
+                        : '${(provider.complianceRate * 100).round()}% compliance (${provider.totalTakenToday}/${provider.totalDueToday} today)',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w700,

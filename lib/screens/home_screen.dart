@@ -4,18 +4,176 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final ValueChanged<int> onNavigateTab;
 
   const HomeScreen({super.key, required this.onNavigateTab});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _linkPatientController = TextEditingController();
+  bool _linking = false;
+
+  @override
+  void dispose() {
+    _linkPatientController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _linkPatient() async {
+    final text = _linkPatientController.text.trim();
+    final patientId = int.tryParse(text);
+    if (patientId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid numeric Patient ID.')),
+      );
+      return;
+    }
+
+    setState(() => _linking = true);
+    final error = await context.read<AppProvider>().linkPatientToCaregiver(patientId);
+    if (!mounted) return;
+    setState(() => _linking = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error)),
+      );
+    } else {
+      _linkPatientController.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Successfully linked patient account!')),
+      );
+    }
+  }
+
+  void _showRemindersSheet(BuildContext context, AppProvider provider) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.cardDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        final schedules = provider.todaySchedules;
+        return Container(
+          padding: const EdgeInsets.all(20),
+          constraints: const BoxConstraints(maxHeight: 450),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Today\'s Dose Reminders',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close, color: AppTheme.textSecondary),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (schedules.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text(
+                      'No dose reminders scheduled for today.',
+                      style: TextStyle(color: AppTheme.textSecondary),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: schedules.length,
+                    itemBuilder: (context, index) {
+                      final item = schedules[index];
+                      final time24 = (item['scheduled_time'] as String).split(' ').last;
+                      final time12 = AppTheme.formatTime12Hour(time24);
+                      final status = item['status'] as String;
+                      final isTaken = status == 'Taken';
+
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cardElevated,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isTaken ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                              color: isTaken ? AppTheme.emerald : AppTheme.amber,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    item['medicine_name'] as String,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${item['dosage']} · $time12',
+                                    style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: isTaken ? AppTheme.emeraldMuted : AppTheme.amberMuted,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                status,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isTaken ? AppTheme.emerald : AppTheme.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
-    final userName = (provider.currentUser?['name'] as String?) ?? 'Alex';
-    final role = (provider.currentUser?['role'] as String?) ?? 'Patient';
+    final user = provider.currentUser;
+    final userName = (user?['name'] as String?) ?? 'Alex';
+    final role = (user?['role'] as String?) ?? 'Patient';
+    final userId = user?['id'] as int? ?? 0;
     final dateLabel = DateFormat('EEEE, d MMMM').format(DateTime.now());
     final rate = provider.complianceRate;
+    final linkedPatient = provider.linkedPatient;
+    final hasMedications = provider.inventoryItems.isNotEmpty || provider.todaySchedules.isNotEmpty;
+    final pendingCount = provider.todaySchedules.where((s) => s['status'] == 'Pending').length;
 
     Map<String, dynamic>? nextPending;
     for (final row in provider.todaySchedules) {
@@ -58,13 +216,19 @@ class HomeScreen extends StatelessWidget {
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          dateLabel,
+                          role == 'Patient'
+                              ? 'Patient ID: #$userId  ·  $dateLabel'
+                              : 'Caregiver Account  ·  $dateLabel',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                         ),
                       ],
                     ),
+                  ),
+                  _AnimatedNotificationBell(
+                    pendingCount: pendingCount,
+                    onTap: () => _showRemindersSheet(context, provider),
                   ),
                   IconButton(
                     tooltip: 'Sign out',
@@ -73,15 +237,199 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 18),
+              if (role == 'Caregiver') ...[
+                if (linkedPatient != null)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardDark,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.emerald.withValues(alpha: 0.6)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.favorite_rounded, color: AppTheme.emerald, size: 16),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'LINKED PATIENT PROFILE',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.emerald,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${linkedPatient['name']} (Patient ID: #${linkedPatient['id']})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          'Email: ${linkedPatient['email']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardDark,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.amber.withValues(alpha: 0.6)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.warning_amber_rounded, color: AppTheme.amber, size: 16),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'NO LINKED PATIENT YET',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.amber,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Enter your patient\'s ID below to monitor their daily dose schedule and pill stock.',
+                          style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _linkPatientController,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  hintText: 'Enter Patient ID (e.g. 1)',
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppTheme.amber,
+                                foregroundColor: const Color(0xFF211706),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              onPressed: _linking ? null : _linkPatient,
+                              child: _linking
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                    )
+                                  : const Text('Link Patient', style: TextStyle(fontWeight: FontWeight.w700)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 20),
+              ],
+              if (!hasMedications) ...[
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppTheme.cardDark,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.emerald.withValues(alpha: 0.6)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.emeraldMuted,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.qr_code_scanner_rounded, color: AppTheme.emerald, size: 20),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              '✦ GET STARTED WITH MEDTRACK',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.emerald,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Scan your prescription to build your plan',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Upload or capture your prescription photo to automatically generate your daily medication rhythm, dosage alerts, and pill inventory stock.',
+                        style: TextStyle(fontSize: 13, color: AppTheme.textSecondary, height: 1.35),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.emerald,
+                            foregroundColor: const Color(0xFF062117),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          onPressed: () => widget.onNavigateTab(2),
+                          icon: const Icon(Icons.camera_alt_outlined),
+                          label: const Text('Scan Prescription Now', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               const Text(
                 'Small steps. Stronger you.',
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'You\'re building a healthier rhythm.',
-                style: TextStyle(color: AppTheme.textSecondary),
+              Text(
+                role == 'Caregiver' && linkedPatient != null
+                    ? 'Monitoring ${linkedPatient['name']}\'s daily routine.'
+                    : 'You\'re building a healthier rhythm.',
+                style: const TextStyle(color: AppTheme.textSecondary),
               ),
               const SizedBox(height: 20),
               Container(
@@ -119,21 +467,25 @@ class HomeScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Today\'s compliance',
-                            style: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+                          Text(
+                            role == 'Caregiver' ? 'Patient\'s compliance' : 'Today\'s compliance',
+                            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${provider.totalTakenToday} of ${provider.totalDueToday} doses taken',
+                            hasMedications
+                                ? '${provider.totalTakenToday} of ${provider.totalDueToday} doses taken'
+                                : '0 doses scheduled yet',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            'Consistency is progress. Keep your streak going.',
-                            style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
+                          Text(
+                            hasMedications
+                                ? 'Consistency is progress. Keep your streak going.'
+                                : 'Scan a prescription above to start tracking adherence.',
+                            style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary),
                           ),
                         ],
                       ),
@@ -154,7 +506,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => onNavigateTab(1),
+                    onPressed: () => widget.onNavigateTab(1),
                     child: const Text('View all', style: TextStyle(color: AppTheme.emerald)),
                   ),
                 ],
@@ -167,9 +519,14 @@ class HomeScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AppTheme.borderDark),
                   ),
-                  child: const Text(
-                    'All scheduled doses for today are complete!',
-                    style: TextStyle(color: AppTheme.emerald, fontWeight: FontWeight.w600),
+                  child: Text(
+                    hasMedications
+                        ? 'All scheduled doses for today are complete!'
+                        : 'No active medications. Scan a prescription to set up reminders.',
+                    style: TextStyle(
+                      color: hasMedications ? AppTheme.emerald : AppTheme.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 )
               else
@@ -202,7 +559,7 @@ class HomeScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
-                              (nextPending['scheduled_time'] as String).split(' ').last,
+                              AppTheme.formatTime12Hour((nextPending['scheduled_time'] as String).split(' ').last),
                               style: const TextStyle(
                                 color: AppTheme.amber,
                                 fontSize: 12,
@@ -251,7 +608,7 @@ class HomeScreen extends StatelessWidget {
                     child: _QuickActionCard(
                       icon: Icons.qr_code_scanner_rounded,
                       label: 'Scan prescription',
-                      onTap: () => onNavigateTab(2),
+                      onTap: () => widget.onNavigateTab(2),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -259,7 +616,7 @@ class HomeScreen extends StatelessWidget {
                     child: _QuickActionCard(
                       icon: Icons.calendar_today_rounded,
                       label: 'Your schedule',
-                      onTap: () => onNavigateTab(1),
+                      onTap: () => widget.onNavigateTab(1),
                     ),
                   ),
                 ],
@@ -268,6 +625,115 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AnimatedNotificationBell extends StatefulWidget {
+  final int pendingCount;
+  final VoidCallback onTap;
+
+  const _AnimatedNotificationBell({
+    required this.pendingCount,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedNotificationBell> createState() => _AnimatedNotificationBellState();
+}
+
+class _AnimatedNotificationBellState extends State<_AnimatedNotificationBell>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
+    _pulseAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+
+    if (widget.pendingCount > 0) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedNotificationBell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pendingCount > 0 && !_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    } else if (widget.pendingCount == 0 && _controller.isAnimating) {
+      _controller.stop();
+      _controller.reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    if (widget.pendingCount == 0) {
+      return IconButton(
+        tooltip: 'Today\'s Reminders',
+        onPressed: widget.onTap,
+        icon: const Icon(Icons.notifications_outlined, color: AppTheme.textSecondary),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: _pulseAnimation,
+      builder: (context, child) {
+        final opacity = disableAnimations ? 1.0 : _pulseAnimation.value;
+        return IconButton(
+          tooltip: 'Today\'s Reminders (${widget.pendingCount} pending)',
+          onPressed: widget.onTap,
+          icon: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                color: AppTheme.amber.withValues(alpha: opacity),
+              ),
+              Positioned(
+                right: -4,
+                top: -4,
+                child: Opacity(
+                  opacity: opacity,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppTheme.amber,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                    child: Text(
+                      '${widget.pendingCount}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xFF211706),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

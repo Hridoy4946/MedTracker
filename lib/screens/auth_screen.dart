@@ -19,12 +19,14 @@ class _AuthScreenState extends State<AuthScreen> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController(text: 'alex.morgan@email.com');
   final _passwordController = TextEditingController(text: 'password123');
+  final _patientIdController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _patientIdController.dispose();
     super.dispose();
   }
 
@@ -32,6 +34,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final name = _nameController.text.trim();
+    final patientIdText = _patientIdController.text.trim();
 
     if (email.isEmpty || password.isEmpty || (_isRegister && name.isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -40,15 +43,27 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
+    int? patientIdToLink;
+    if (_isRegister && _role == 'Caregiver' && patientIdText.isNotEmpty) {
+      patientIdToLink = int.tryParse(patientIdText);
+      if (patientIdToLink == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter a valid numeric Patient ID.')),
+        );
+        return;
+      }
+    }
+
     setState(() => _submitting = true);
     final provider = context.read<AppProvider>();
     final error = _isRegister
         ? await provider.register(
-      name: name,
-      email: email,
-      password: password,
-      role: _role,
-    )
+            name: name,
+            email: email,
+            password: password,
+            role: _role,
+            patientIdToLink: patientIdToLink,
+          )
         : await provider.login(email: email, password: password);
 
     if (!mounted) return;
@@ -182,9 +197,23 @@ class _AuthScreenState extends State<AuthScreen> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: _nameController,
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     labelText: 'Full name',
                     hintText: 'Alex Morgan',
+                  ),
+                ),
+              ],
+              if (_isRegister && _role == 'Caregiver') ...[
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _patientIdController,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Patient ID to link (optional)',
+                    hintText: 'e.g. 1 (ask patient for their ID)',
+                    helperText: 'Target Patient ID to monitor schedule & stock',
                   ),
                 ),
               ],
@@ -192,6 +221,7 @@ class _AuthScreenState extends State<AuthScreen> {
               TextField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(
                   labelText: 'Email address',
                   hintText: 'name@example.com',
@@ -201,6 +231,8 @@ class _AuthScreenState extends State<AuthScreen> {
               TextField(
                 controller: _passwordController,
                 obscureText: _obscurePassword,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submitting ? null : _submit(),
                 decoration: InputDecoration(
                   labelText: 'Password',
                   suffixIcon: IconButton(
@@ -225,31 +257,39 @@ class _AuthScreenState extends State<AuthScreen> {
                   onPressed: _submitting ? null : _submit,
                   child: _submitting
                       ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2.4),
-                  )
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                        )
                       : Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          _isRegister ? 'Create MedTrack Account' : 'Sign in to MedTrack',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _isRegister ? 'Create MedTrack Account' : 'Sign in to MedTrack',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.arrow_forward_rounded),
+                          ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward_rounded),
-                    ],
-                  ),
                 ),
               ),
               const SizedBox(height: 16),
               Center(
                 child: TextButton(
-                  onPressed: () => setState(() => _isRegister = !_isRegister),
+                  onPressed: () {
+                    setState(() {
+                      _isRegister = !_isRegister;
+                      if (_isRegister && _emailController.text == 'alex.morgan@email.com') {
+                        _emailController.clear();
+                        _passwordController.clear();
+                      }
+                    });
+                  },
                   child: Text(
                     _isRegister
                         ? 'Already have an account? Sign in'

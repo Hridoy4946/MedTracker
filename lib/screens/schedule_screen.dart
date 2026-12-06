@@ -110,17 +110,54 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            if (schedules.isEmpty)
+            if (_selectedDayIndex != 6)
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
                   color: AppTheme.cardDark,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppTheme.borderDark),
                 ),
-                child: const Text(
-                  'No doses scheduled yet. Scan a prescription to add one.',
-                  style: TextStyle(color: AppTheme.textSecondary),
+                child: Column(
+                  children: [
+                    const Icon(Icons.history_rounded, size: 40, color: AppTheme.textSecondary),
+                    const SizedBox(height: 12),
+                    Text(
+                      DateFormat('EEEE, d MMM').format(weekDays[_selectedDayIndex]),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'No historical doses recorded for this date. Select today to log or review active doses.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.35),
+                    ),
+                  ],
+                ),
+              )
+            else if (schedules.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: AppTheme.cardDark,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.borderDark),
+                ),
+                child: const Column(
+                  children: [
+                    Icon(Icons.calendar_today_outlined, size: 42, color: AppTheme.textSecondary),
+                    SizedBox(height: 12),
+                    Text(
+                      'No doses scheduled',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Your daily schedule is currently empty. Scan or upload a prescription to automatically generate your dose plan.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.35),
+                    ),
+                  ],
                 ),
               )
             else
@@ -128,6 +165,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 final status = item['status'] as String;
                 final isTaken = status == 'Taken';
                 final timePart = (item['scheduled_time'] as String).split(' ').last;
+                final time12 = AppTheme.formatTime12Hour(timePart);
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -140,9 +178,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 48,
+                        width: 72,
                         child: Text(
-                          timePart,
+                          time12,
                           style: const TextStyle(
                             fontSize: 12,
                             color: AppTheme.textSecondary,
@@ -171,24 +209,40 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => provider.markDoseStatus(
-                          item['id'] as int,
-                          item['medication_id'] as int,
-                          isTaken ? 'Pending' : 'Taken',
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isTaken ? AppTheme.emeraldMuted : AppTheme.amberMuted,
-                            borderRadius: BorderRadius.circular(20),
+                      Material(
+                        color: isTaken ? AppTheme.emeraldMuted : AppTheme.amberMuted,
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => provider.markDoseStatus(
+                            item['id'] as int,
+                            item['medication_id'] as int,
+                            isTaken ? 'Pending' : 'Taken',
                           ),
-                          child: Text(
-                            status,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isTaken ? AppTheme.emerald : AppTheme.amber,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 40, minWidth: 82),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    isTaken ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                                    size: 14,
+                                    color: isTaken ? AppTheme.emerald : AppTheme.amber,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    status,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: isTaken ? AppTheme.emerald : AppTheme.amber,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

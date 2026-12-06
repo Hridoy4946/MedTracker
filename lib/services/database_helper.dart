@@ -25,6 +25,14 @@ class DatabaseHelper {
     );
   }
 
+  Future<void> close() async {
+    final db = _database;
+    if (db != null) {
+      await db.close();
+      _database = null;
+    }
+  }
+
   Future<void> _createDB(Database db, int version) async {
     await db.execute('''
       CREATE TABLE USERS (
@@ -112,6 +120,36 @@ class DatabaseHelper {
         FOREIGN KEY (patient_id) REFERENCES USERS (id)
       )
     ''');
+  }
+
+  Future<Map<String, dynamic>?> getPatientById(int patientId) async {
+    final db = await database;
+    final rows = await db.query(
+      'USERS',
+      where: 'id = ? AND role = ?',
+      whereArgs: [patientId, 'Patient'],
+    );
+    return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<void> linkCaregiverToPatient(int caregiverId, int patientId) async {
+    final db = await database;
+    await db.delete('CAREGIVER_PATIENTS', where: 'caregiver_id = ?', whereArgs: [caregiverId]);
+    await db.insert('CAREGIVER_PATIENTS', {
+      'caregiver_id': caregiverId,
+      'patient_id': patientId,
+    });
+  }
+
+  Future<Map<String, dynamic>?> getLinkedPatientForCaregiver(int caregiverId) async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT u.id, u.name, u.email, u.role
+      FROM CAREGIVER_PATIENTS cp
+      JOIN USERS u ON cp.patient_id = u.id
+      WHERE cp.caregiver_id = ?
+    ''', [caregiverId]);
+    return rows.isNotEmpty ? rows.first : null;
   }
 
   Future<void> seedDemoDataForPatient(int patientId) async {
