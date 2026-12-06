@@ -1,11 +1,11 @@
-============================================================
+﻿============================================================
            AI USAGE DECLARATION
 ============================================================
 
 Name: Md. Moniruzzaman Hridoy
 Student ID: 21201316
 Assignment: Project Milestone 1 & Milestone 2 (Implementation & Core Features)
-Date: 2026-11-20
+Date: 2026-12-05
 
 ------------------------------------------------------------
 1. AI TOOLS USED (check all that apply)
@@ -27,27 +27,28 @@ Date: 2026-11-20
 [ ] Writing text content
 [X] Design/styling ideas
 [ ] Image generation
-[X] Other: Database ER schema design, OCR regex parsing, and Flutter state management optimization
+[ ] Other: Testing edge cases and reviewing layout/state behavior
 
 ------------------------------------------------------------
 3. DESCRIPTION OF AI USE
 ------------------------------------------------------------
 Briefly describe what you used AI for and how:
-AI was utilized as a technical assistant and collaborator during Milestone 1 and Milestone 2 for the "MedTrack" application:
-1. Milestone 1: Formulating relational database ER schema (Users, Caregiver_Patients, Prescriptions, Medications, Schedules, Inventory, Adherence_Logs) and designing high-fidelity wireframe flows in Figma.
-2. Milestone 2: Assisting with Flutter architectural setup using Provider, SQLite database setup with foreign keys, Google ML Kit Text Recognition integration for prescription scanning, local notifications scheduling for dosage reminders, inventory tracking logic, and dark theme UI layout refinement.
+I worked on MedTrack across Milestone 1 and Milestone 2 and used Google Gemini to help draft, debug, and refine parts of the implementation:
+1. Milestone 1: Planned the SQLite database tables and relationships (Users, Caregiver_Patients, Prescriptions, Medications, Schedules, Inventory, Adherence_Logs) and mapped out the app screens and flows.
+2. Milestone 2: Built and refined the Flutter screens, Provider state management, SQLite queries, Google ML Kit OCR text parsing (including shorthand, multi-drug, and low-clarity handling), 12-hour time formatting, pending-dose reminder indicator on the home screen, inventory updates, and unit/widget tests, fixing bugs and edge cases along the way.
 
 ------------------------------------------------------------
 4. AI-ASSISTED SECTIONS
 ------------------------------------------------------------
 List specific files/sections where AI helped significantly:
 
-File: Doc/SchemaDiagram_medtracker.png Section: Relational Database ER Schema Diagram
-File: lib/services/database_helper.dart Section: SQLite table creation & foreign keys
-File: lib/services/ocr_service.dart Section: Google ML Kit prescription text parsing
-File: lib/services/notification_service.dart Section: Local notification scheduling
-File: lib/providers/app_provider.dart Section: State management & adherence calculation
-File: lib/screens/*.dart Section: 4-tab Navigation, Auth, Scan, Schedule, and Insights UI
+File: Doc/SchemaDiagram_medtracker.png Section: Database schema structure
+File: lib/services/database_helper.dart Section: SQLite tables, queries & test database cleanup
+File: lib/services/ocr_service.dart Section: Prescription text and shorthand parsing
+File: lib/providers/app_provider.dart Section: State updates, scheduling & adherence calculation
+File: lib/screens/*.dart Section: UI layout, scan review/manual entry & home reminder alert
+File: lib/theme/app_theme.dart Section: Theme colors and time formatting helpers
+File: test/*.dart Section: Unit and widget tests
 
 ------------------------------------------------------------
 5. DECLARATION
@@ -59,4 +60,4 @@ I declare that:
 - I take full responsibility for my submission
 
 Signature: Md. Moniruzzaman Hridoy
-Date: 2026-12-05
+Date: 2026-12-06
