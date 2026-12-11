@@ -4,8 +4,8 @@
 
 Name: Md. Moniruzzaman Hridoy
 Student ID: 21201316
-Assignment: Project Milestone 1 & Milestone 2 (Implementation & Core Features)
-Date: 2026-12-05
+Assignment: Project Milestone 1, 2 & 3 (Implementation, OCR & AI Assistant Analytics)
+Date: 2026-12-06
 
 ------------------------------------------------------------
 1. AI TOOLS USED (check all that apply)
@@ -27,28 +27,35 @@ Date: 2026-12-05
 [ ] Writing text content
 [X] Design/styling ideas
 [ ] Image generation
-[ ] Other: Testing edge cases and reviewing layout/state behavior
+[X] Other: Multi-day schedule filtering, adherence trend analytics, Doctor PDF report generation, Multimodal Vision + RAG prescription agent & Chatbot Assistant
 
 ------------------------------------------------------------
 3. DESCRIPTION OF AI USE
 ------------------------------------------------------------
 Briefly describe what you used AI for and how:
-I worked on MedTrack across Milestone 1 and Milestone 2 and used Google Gemini to help draft, debug, and refine parts of the implementation:
-1. Milestone 1: Planned the SQLite database tables and relationships (Users, Caregiver_Patients, Prescriptions, Medications, Schedules, Inventory, Adherence_Logs) and mapped out the app screens and flows.
-2. Milestone 2: Built and refined the Flutter screens, Provider state management, SQLite queries, Google ML Kit OCR text parsing (including shorthand, multi-drug, and low-clarity handling), 12-hour time formatting, pending-dose reminder indicator on the home screen, inventory updates, and unit/widget tests, fixing bugs and edge cases along the way.
+I worked on MedTrack across Milestone 1, Milestone 2, and Milestone 3 and used Google Gemini to help plan, implement, debug, and test features:
+1. Milestone 1: Designed SQLite ER schema (Users, Caregiver_Patients, Prescriptions, Medications, Schedules, Inventory, Adherence_Logs) and high-fidelity screen layouts.
+2. Milestone 2: Built Flutter Provider state management, SQLite integration, Google ML Kit OCR text parsing (handwritten & shorthand support), 12-hour time formatting, and animated pending dose reminder notifications on Home.
+3. Milestone 3: Implemented multi-day historical schedule filtering with date picker, 7-day visual adherence trend charts on Insights, complete Doctor PDF report export using `pdf` & `printing` libraries, a Multimodal Vision + RAG prescription agent (`assets/prescription_rag_kb.json` + `PrescriptionRagKnowledge`), and an interactive AI Medication & Adherence Assistant chatbot on Insights, backed by unit/widget tests.
 
 ------------------------------------------------------------
 4. AI-ASSISTED SECTIONS
 ------------------------------------------------------------
 List specific files/sections where AI helped significantly:
 
-File: Doc/SchemaDiagram_medtracker.png Section: Database schema structure
-File: lib/services/database_helper.dart Section: SQLite tables, queries & test database cleanup
-File: lib/services/ocr_service.dart Section: Prescription text and shorthand parsing
-File: lib/providers/app_provider.dart Section: State updates, scheduling & adherence calculation
-File: lib/screens/*.dart Section: UI layout, scan review/manual entry & home reminder alert
-File: lib/theme/app_theme.dart Section: Theme colors and time formatting helpers
-File: test/*.dart Section: Unit and widget tests
+File: Doc/SchemaDiagram_medtracker.png Section: Relational Database ER Schema Diagram
+File: lib/services/database_helper.dart Section: SQLite queries, historical date filtering & trend metrics
+File: lib/services/ocr_service.dart Section: Prescription OCR text recognition & shorthand parsing
+File: lib/services/pdf_export_service.dart Section: Doctor PDF document layout & report generation
+File: lib/services/ai_assistant_service.dart Section: Read-only patient context summary & chatbot response engine
+File: lib/services/prescription_rag_knowledge.dart Section: Prescription RAG knowledge base & shorthand context retriever
+File: lib/services/ai_prescription_vision_service.dart Section: Multimodal Vision + RAG prescription recognition engine
+File: lib/providers/app_provider.dart Section: Multi-day schedule selection & active patient context scoping
+File: lib/screens/schedule_screen.dart Section: Multi-day date selector strip & date picker
+File: lib/screens/scan_screen.dart Section: Prescription scanner UI, crop tool & Vision + RAG fallback
+File: lib/screens/insights_screen.dart Section: 7-day adherence trend, Doctor PDF export UI & AI Chatbot assistant drawer
+File: assets/prescription_rag_kb.json Section: Medication aliases & shorthand reference knowledge dictionary
+File: test/*.dart Section: Unit and widget tests for Milestones 1, 2 & 3
 
 ------------------------------------------------------------
 5. DECLARATION

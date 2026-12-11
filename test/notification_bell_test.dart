@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:medtrack/providers/app_provider.dart';
 import 'package:medtrack/screens/home_screen.dart';
+import 'package:medtrack/services/notification_service.dart';
 
 void main() {
   setUpAll(() {
@@ -14,6 +15,14 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+  });
+
+  group('NotificationService Unit Tests', () {
+    test('NotificationService handles cancel and test notifications gracefully', () async {
+      final service = NotificationService.instance;
+      await service.cancelNotification(101);
+      await service.cancelAllNotifications();
+    });
   });
 
   group('HomeScreen Animated Notification Bell Tests', () {

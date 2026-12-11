@@ -14,26 +14,86 @@ class ScheduleScreen extends StatefulWidget {
 class _ScheduleScreenState extends State<ScheduleScreen> {
   int _selectedDayIndex = 6;
 
+  Future<void> _pickCustomDate(BuildContext context, AppProvider provider) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: provider.selectedScheduleDate,
+      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.dark(
+              primary: AppTheme.emerald,
+              onPrimary: Color(0xFF062117),
+              surface: AppTheme.cardDark,
+              onSurface: AppTheme.textPrimary,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (picked != null && mounted) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final pickedDate = DateTime(picked.year, picked.month, picked.day);
+      final diff = today.difference(pickedDate).inDays;
+
+      if (diff >= 0 && diff < 7) {
+        setState(() => _selectedDayIndex = 6 - diff);
+      } else {
+        setState(() => _selectedDayIndex = -1);
+      }
+      await provider.setSelectedScheduleDate(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<AppProvider>();
     final now = DateTime.now();
     final weekDays = List.generate(7, (i) => now.subtract(Duration(days: 6 - i)));
-    final schedules = provider.todaySchedules;
+    final schedules = provider.selectedDateSchedules;
+    final selectedDate = provider.selectedScheduleDate;
+    final selectedDateStr = DateFormat('EEEE, d MMM').format(selectedDate).toUpperCase();
+    final totalTaken = schedules.where((s) => s['status'] == 'Taken').length;
+    final totalDue = schedules.length;
 
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Your daily rhythm',
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'A little consistency goes a long way.',
-              style: TextStyle(color: AppTheme.textSecondary),
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Your daily rhythm',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'A little consistency goes a long way.',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: AppTheme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Pick date',
+                  onPressed: () => _pickCustomDate(context, provider),
+                  icon: const Icon(Icons.calendar_month_rounded, color: AppTheme.emerald, size: 28),
+                ),
+              ],
             ),
             const SizedBox(height: 18),
             SizedBox(
@@ -45,7 +105,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   final selected = index == _selectedDayIndex;
                   return Expanded(
                     child: GestureDetector(
-                      onTap: () => setState(() => _selectedDayIndex = index),
+                      onTap: () {
+                        setState(() => _selectedDayIndex = index);
+                        provider.setSelectedScheduleDate(day);
+                      },
                       child: Container(
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(
@@ -88,7 +151,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    DateFormat('EEEE, d MMM').format(weekDays[_selectedDayIndex]).toUpperCase(),
+                    selectedDateStr,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -100,7 +163,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '${provider.totalTakenToday} of ${provider.totalDueToday} doses taken',
+                  '$totalTaken of $totalDue doses taken',
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -110,7 +173,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            if (_selectedDayIndex != 6)
+            if (schedules.isEmpty)
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
@@ -120,40 +183,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.history_rounded, size: 40, color: AppTheme.textSecondary),
+                    const Icon(Icons.calendar_today_outlined, size: 42, color: AppTheme.textSecondary),
                     const SizedBox(height: 12),
                     Text(
-                      DateFormat('EEEE, d MMM').format(weekDays[_selectedDayIndex]),
+                      'No doses for ${DateFormat('MMM d').format(selectedDate)}',
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'No historical doses recorded for this date. Select today to log or review active doses.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.35),
-                    ),
-                  ],
-                ),
-              )
-            else if (schedules.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  color: AppTheme.cardDark,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.borderDark),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(Icons.calendar_today_outlined, size: 42, color: AppTheme.textSecondary),
-                    SizedBox(height: 12),
-                    Text(
-                      'No doses scheduled',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Your daily schedule is currently empty. Scan or upload a prescription to automatically generate your dose plan.',
+                      'No medication doses scheduled for this calendar date. Scan or upload a prescription to set up active dose plans.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppTheme.textSecondary, fontSize: 13, height: 1.35),
                     ),

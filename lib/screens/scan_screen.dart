@@ -3,18 +3,21 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
+import '../services/ai_prescription_vision_service.dart';
 import '../services/ocr_service.dart';
 import '../theme/app_theme.dart';
 
 class ScanScreen extends StatefulWidget {
   final VoidCallback onSaved;
   final OcrService? ocrService;
+  final AiPrescriptionVisionService? aiVisionService;
   final Future<String?> Function(ImageSource source)? imagePathProvider;
 
   const ScanScreen({
     super.key,
     required this.onSaved,
     this.ocrService,
+    this.aiVisionService,
     this.imagePathProvider,
   });
 
@@ -106,11 +109,13 @@ class _MedicationFormEntry {
 class _ScanScreenState extends State<ScanScreen> {
   final ImagePicker _picker = ImagePicker();
   late final OcrService _ocrService;
+  late final AiPrescriptionVisionService _aiVisionService;
   late final bool _ownsOcrService;
 
   String? _imagePath;
   String _rawText = '';
   bool _scanning = false;
+  bool _scanningAi = false;
   bool _isLowClarity = false;
 
   final List<_MedicationFormEntry> _entries = [];
@@ -119,6 +124,7 @@ class _ScanScreenState extends State<ScanScreen> {
   void initState() {
     super.initState();
     _ocrService = widget.ocrService ?? OcrService();
+    _aiVisionService = widget.aiVisionService ?? AiPrescriptionVisionService();
     _ownsOcrService = widget.ocrService == null;
     _entries.add(
       _MedicationFormEntry.fromParsed(
@@ -177,7 +183,7 @@ class _ScanScreenState extends State<ScanScreen> {
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
-                'Handwritten prescription is unclear. Please add or edit medicines manually.',
+                'Handwritten prescription is unclear. Use AI Vision or edit medicines manually.',
                 style: TextStyle(
                   color: AppTheme.textPrimary,
                   fontWeight: FontWeight.w600,
@@ -187,10 +193,10 @@ class _ScanScreenState extends State<ScanScreen> {
             TextButton(
               onPressed: () {
                 messenger.hideCurrentSnackBar();
-                _addNewMedication();
+                _runAiVisionFallback();
               },
               child: const Text(
-                'Add Drug',
+                'Scan with AI',
                 style: TextStyle(color: AppTheme.amber, fontWeight: FontWeight.w700),
               ),
             ),
@@ -269,6 +275,60 @@ class _ScanScreenState extends State<ScanScreen> {
         _isLowClarity = true;
       });
       _showUnclearHandwritingPopup();
+    }
+  }
+
+  Future<void> _runAiVisionFallback() async {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    if (_imagePath == null && widget.imagePathProvider == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Please capture or select an image first.')),
+      );
+      return;
+    }
+
+    final targetPath = _imagePath ?? 'fallback_image.jpg';
+    setState(() => _scanningAi = true);
+
+    try {
+      final parsed = await _aiVisionService.recognizePrescriptionWithAi(
+        imagePath: targetPath,
+        rawOcrTextHint: _rawText,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _rawText = parsed.rawText;
+        _isLowClarity = false;
+        _scanningAi = false;
+        _replaceEntries(parsed.medications);
+      });
+
+      String successMsg;
+      if (parsed.rawText.contains('Gemini AI Vision')) {
+        successMsg = 'Prescription extracted with Gemini AI Vision! Review details below.';
+      } else if (parsed.rawText.contains('API key unconfigured') ||
+                 parsed.rawText.contains('HTTP 400') ||
+                 parsed.rawText.contains('HTTP 401') ||
+                 parsed.rawText.contains('HTTP 403') ||
+                 parsed.rawText.contains('HTTP 429')) {
+        successMsg = 'Gemini API Key missing/invalid (--dart-define=GEMINI_API_KEY=...). Switched to Vision + RAG fallback.';
+      } else {
+        successMsg = 'Prescription analyzed via Vision & RAG fallback! Review details below.';
+      }
+
+      messenger.showSnackBar(
+        SnackBar(content: Text(successMsg)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _scanningAi = false);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('AI Vision processing unavailable. Please edit medicines manually.')),
+      );
     }
   }
 
@@ -380,35 +440,69 @@ class _ScanScreenState extends State<ScanScreen> {
                   ),
                   const SizedBox(height: 12),
                   Icon(
-                    _scanning ? Icons.hourglass_top_rounded : Icons.document_scanner_outlined,
+                    (_scanning || _scanningAi) ? Icons.hourglass_top_rounded : Icons.document_scanner_outlined,
                     size: 46,
                     color: _isLowClarity ? AppTheme.amber : AppTheme.emerald,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _scanning
-                        ? 'Recognizing multi-drug prescription text...'
+                    (_scanning || _scanningAi)
+                        ? (_scanningAi ? 'Extracting prescription using AI Vision...' : 'Recognizing multi-drug prescription text...')
                         : (_imagePath == null
                             ? 'Capture or select image — crop to prescription block'
                             : (_isLowClarity
-                                ? 'Handwriting unclear — add or edit medicines manually below'
+                                ? 'Handwriting unclear — run AI Vision or edit medicines below'
                                 : 'Prescription parsed — review all medications below')),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary),
                   ),
                   if (_isLowClarity) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppTheme.amber),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: _addNewMedication,
-                      icon: const Icon(Icons.edit_note_rounded, color: AppTheme.amber, size: 18),
-                      label: const Text(
-                        'Add Medicine Manually',
-                        style: TextStyle(color: AppTheme.amber, fontWeight: FontWeight.w600),
-                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.amber,
+                              foregroundColor: const Color(0xFF261800),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: _scanningAi ? null : _runAiVisionFallback,
+                            icon: _scanningAi
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF261800)),
+                                  )
+                                : const Icon(Icons.auto_awesome_rounded, size: 16),
+                            label: const Text(
+                              'Scan with AI Vision',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: AppTheme.amber),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: _addNewMedication,
+                            icon: const Icon(Icons.edit_note_rounded, color: AppTheme.amber, size: 16),
+                            label: const Text(
+                              'Add Manually',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: AppTheme.amber, fontWeight: FontWeight.w600, fontSize: 12),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                   if (_rawText.isNotEmpty) ...[
@@ -440,7 +534,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   foregroundColor: const Color(0xFF062117),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _scanning ? null : () => _pickAndScan(ImageSource.camera),
+                onPressed: (_scanning || _scanningAi) ? null : () => _pickAndScan(ImageSource.camera),
                 icon: const Icon(Icons.photo_camera_outlined),
                 label: const Text('Capture & Crop Photo', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
@@ -453,7 +547,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   side: const BorderSide(color: AppTheme.borderDark),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _scanning ? null : () => _pickAndScan(ImageSource.gallery),
+                onPressed: (_scanning || _scanningAi) ? null : () => _pickAndScan(ImageSource.gallery),
                 icon: const Icon(Icons.upload_outlined, color: AppTheme.textPrimary),
                 label: const Text(
                   'Upload & Crop from Gallery',

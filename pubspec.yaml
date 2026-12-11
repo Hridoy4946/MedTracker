@@ -41,6 +41,9 @@ dependencies:
   timezone: ^0.10.0
   google_fonts: ^6.2.1
   intl: ^0.19.0
+  pdf: ^3.11.1
+  printing: ^5.13.2
+  http: ^1.2.0
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -62,6 +65,9 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  assets:
+    - assets/prescription_rag_kb.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

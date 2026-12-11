@@ -11,7 +11,10 @@ class AppProvider extends ChangeNotifier {
   Map<String, dynamic>? currentUser;
   Map<String, dynamic>? linkedPatient;
   List<Map<String, dynamic>> todaySchedules = [];
+  List<Map<String, dynamic>> selectedDateSchedules = [];
   List<Map<String, dynamic>> inventoryItems = [];
+  List<DailyAdherenceMetric> weeklyAdherenceTrend = [];
+  DateTime selectedScheduleDate = DateTime.now();
   bool isLoading = false;
 
   String _hashPassword(String input) => base64Encode(utf8.encode('medtrack:$input'));
@@ -122,11 +125,29 @@ class AppProvider extends ChangeNotifier {
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('logged_in_user_id');
+    try {
+      await NotificationService.instance.cancelAllNotifications();
+    } catch (_) {}
     currentUser = null;
     linkedPatient = null;
     todaySchedules = [];
+    selectedDateSchedules = [];
     inventoryItems = [];
+    weeklyAdherenceTrend = [];
     notifyListeners();
+  }
+
+  Future<void> setSelectedScheduleDate(DateTime date) async {
+    selectedScheduleDate = date;
+    await _loadSelectedDateSchedules();
+    notifyListeners();
+  }
+
+  Future<void> _loadSelectedDateSchedules() async {
+    if (currentUser == null) return;
+    final targetPatientId = activePatientId;
+    final dateYmd = DateFormat('yyyy-MM-dd').format(selectedScheduleDate);
+    selectedDateSchedules = await DatabaseHelper.instance.getDailySchedulesForDate(targetPatientId, dateYmd);
   }
 
   Future<void> refreshAllData() async {
@@ -144,6 +165,8 @@ class AppProvider extends ChangeNotifier {
       ORDER BY s.scheduled_time ASC
     ''', [targetPatientId, '$today%']);
 
+    await _loadSelectedDateSchedules();
+
     inventoryItems = await db.rawQuery('''
       SELECT i.id, i.medication_id, i.current_pill_count, i.low_stock_threshold, i.last_refill_date,
              m.medicine_name, m.dosage, m.frequency
@@ -152,6 +175,8 @@ class AppProvider extends ChangeNotifier {
       WHERE i.patient_id = ?
       ORDER BY i.current_pill_count ASC
     ''', [targetPatientId]);
+
+    weeklyAdherenceTrend = await DatabaseHelper.instance.getWeeklyAdherenceTrend(targetPatientId);
 
     notifyListeners();
   }
@@ -181,6 +206,33 @@ class AppProvider extends ChangeNotifier {
           SET current_pill_count = MAX(0, current_pill_count - 1)
           WHERE medication_id = ?
         ''', [medicationId]);
+        try {
+          await NotificationService.instance.cancelNotification(scheduleId);
+        } catch (_) {}
+      } else if (newStatus == 'Pending' && wasTaken) {
+        await txn.rawUpdate('''
+          UPDATE INVENTORY
+          SET current_pill_count = current_pill_count + 1
+          WHERE medication_id = ?
+        ''', [medicationId]);
+
+        if (current.isNotEmpty) {
+          final schedTime = current.first['scheduled_time'] as String;
+          final timePart = schedTime.split(' ').last;
+          final medRows = await txn.query('MEDICATIONS', where: 'id = ?', whereArgs: [medicationId]);
+          if (medRows.isNotEmpty) {
+            final medName = medRows.first['medicine_name'] as String;
+            final dosage = medRows.first['dosage'] as String;
+            try {
+              await NotificationService.instance.scheduleDoseReminder(
+                id: scheduleId,
+                medicineName: medName,
+                dosage: dosage,
+                timeHHmm: timePart,
+              );
+            } catch (_) {}
+          }
+        }
       }
     });
 
@@ -290,7 +342,7 @@ class AppProvider extends ChangeNotifier {
           timeHHmm: reminder.time,
         );
       } catch (_) {
-        // Ignore platform/timezone notification errors in headless tests or restricted devices.
+        // Ignore notification exceptions in headless/test environments
       }
     }
 

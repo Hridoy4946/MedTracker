@@ -13,9 +13,12 @@ class NotificationService {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: android);
     await _plugin.initialize(settings);
-    await _plugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.requestNotificationsPermission();
+
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (androidImpl != null) {
+      await androidImpl.requestNotificationsPermission();
+      await androidImpl.requestExactAlarmsPermission();
+    }
   }
 
   Future<void> scheduleDoseReminder({
@@ -35,23 +38,76 @@ class NotificationService {
       scheduled = scheduled.add(const Duration(days: 1));
     }
 
-    await _plugin.zonedSchedule(
-      id,
-      'Medication Due: $medicineName ($dosage)',
-      'Tap to open MedTrack and log your dose.',
-      scheduled,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'medtrack_doses',
-          'Medication Reminders',
-          channelDescription: 'Daily medication dose alerts',
-          importance: Importance.max,
-          priority: Priority.high,
-        ),
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'medtrack_doses',
+        'Medication Reminders',
+        channelDescription: 'Daily medication dose alerts',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
       ),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-      UILocalNotificationDateInterpretation.absoluteTime,
     );
+
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        'Medication Due: $medicineName ($dosage)',
+        'Tap to open MedTrack and log your dose.',
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (_) {
+      // Fall back to inexact schedule if exact alarms are restricted by system policy
+      await _plugin.zonedSchedule(
+        id,
+        'Medication Due: $medicineName ($dosage)',
+        'Tap to open MedTrack and log your dose.',
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    }
+  }
+
+  Future<void> showTestNotification({
+    required String medicineName,
+    required String dosage,
+  }) async {
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'medtrack_doses',
+        'Medication Reminders',
+        channelDescription: 'Daily medication dose alerts',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+    await _plugin.show(
+      99999,
+      'Medication Reminder: $medicineName ($dosage)',
+      'Time to take your scheduled dose. Tap to open MedTrack.',
+      details,
+    );
+  }
+
+  Future<void> cancelNotification(int id) async {
+    try {
+      await _plugin.cancel(id);
+    } catch (_) {}
+  }
+
+  Future<void> cancelAllNotifications() async {
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
   }
 }

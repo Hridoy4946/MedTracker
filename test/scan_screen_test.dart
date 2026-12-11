@@ -82,10 +82,10 @@ void main() {
       // Verify low-clarity state and 5-second floating SnackBar pop-up
       expect(find.text('⚠️ LOW CLARITY / MANUAL EDIT'), findsOneWidget);
       expect(
-        find.text('Handwritten prescription is unclear. Please add or edit medicines manually.'),
+        find.textContaining('Handwritten prescription is unclear'),
         findsOneWidget,
       );
-      expect(find.text('Add Medicine Manually'), findsOneWidget);
+      expect(find.text('Add Manually'), findsOneWidget);
 
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
       expect(snackBar.duration, equals(const Duration(seconds: 5)));
@@ -94,14 +94,14 @@ void main() {
       // Still visible at 4 seconds, dismissed after 5+ seconds
       await tester.pump(const Duration(seconds: 4));
       expect(
-        find.text('Handwritten prescription is unclear. Please add or edit medicines manually.'),
+        find.textContaining('Handwritten prescription is unclear'),
         findsOneWidget,
       );
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(
-        find.text('Handwritten prescription is unclear. Please add or edit medicines manually.'),
+        find.textContaining('Handwritten prescription is unclear'),
         findsNothing,
       );
 
@@ -137,7 +137,7 @@ void main() {
 
       expect(find.text('⚠️ LOW CLARITY / MANUAL EDIT'), findsOneWidget);
       expect(
-        find.text('Handwritten prescription is unclear. Please add or edit medicines manually.'),
+        find.textContaining('Handwritten prescription is unclear'),
         findsOneWidget,
       );
       final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));

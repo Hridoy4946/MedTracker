@@ -2,6 +2,20 @@ import 'package:intl/intl.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+class DailyAdherenceMetric {
+  final String date;
+  final int totalDue;
+  final int totalTaken;
+  final double rate;
+
+  DailyAdherenceMetric({
+    required this.date,
+    required this.totalDue,
+    required this.totalTaken,
+    required this.rate,
+  });
+}
+
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
@@ -150,6 +164,47 @@ class DatabaseHelper {
       WHERE cp.caregiver_id = ?
     ''', [caregiverId]);
     return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<List<Map<String, dynamic>>> getDailySchedulesForDate(int patientId, String dateYmd) async {
+    final db = await database;
+    return await db.rawQuery('''
+      SELECT s.id, s.medication_id, s.scheduled_time, s.status, s.taken_at,
+             m.medicine_name, m.dosage, m.meal_timing
+      FROM MEDICATION_SCHEDULES s
+      JOIN MEDICATIONS m ON s.medication_id = m.id
+      WHERE s.patient_id = ? AND s.scheduled_time LIKE ?
+      ORDER BY s.scheduled_time ASC
+    ''', [patientId, '$dateYmd%']);
+  }
+
+  Future<List<DailyAdherenceMetric>> getWeeklyAdherenceTrend(int patientId) async {
+    final db = await database;
+    final now = DateTime.now();
+    final List<DailyAdherenceMetric> result = [];
+
+    for (int i = 6; i >= 0; i--) {
+      final day = now.subtract(Duration(days: i));
+      final dateYmd = DateFormat('yyyy-MM-dd').format(day);
+
+      final rows = await db.rawQuery('''
+        SELECT status FROM MEDICATION_SCHEDULES
+        WHERE patient_id = ? AND scheduled_time LIKE ?
+      ''', [patientId, '$dateYmd%']);
+
+      final totalDue = rows.length;
+      final totalTaken = rows.where((r) => r['status'] == 'Taken').length;
+      final rate = totalDue == 0 ? 0.0 : totalTaken / totalDue;
+
+      result.add(DailyAdherenceMetric(
+        date: dateYmd,
+        totalDue: totalDue,
+        totalTaken: totalTaken,
+        rate: rate,
+      ));
+    }
+
+    return result;
   }
 
   Future<void> seedDemoDataForPatient(int patientId) async {
