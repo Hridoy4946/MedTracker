@@ -33,7 +33,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _aiService = widget.aiAssistantService ?? AiAssistantService();
     _chatMessages.add(
       AiChatMessage(
-        text: 'Hello! I am your MedTrack AI Assistant. Ask me about remaining doses, low-stock refills, 7-day adherence trends, or medical shorthand.',
+        text: 'Hello! I am your MedTracker AI Assistant. Ask me about remaining doses, low-stock refills, 7-day adherence trends, or medical shorthand.',
         isUser: false,
       ),
     );
@@ -206,7 +206,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'MedTrack AI Assistant',
+                                'MedTracker AI Assistant',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),

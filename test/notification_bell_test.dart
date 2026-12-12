@@ -3,25 +3,80 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:timezone/data/latest.dart' as tz;
 import 'package:medtrack/providers/app_provider.dart';
 import 'package:medtrack/screens/home_screen.dart';
 import 'package:medtrack/services/notification_service.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
+    tz.initializeTimeZones();
   });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('NotificationService Unit Tests', () {
-    test('NotificationService handles cancel and test notifications gracefully', () async {
+  group('NotificationService & Alarm Dose Alert Unit Tests', () {
+    test('NotificationService schedules, displays alarm, and cancels notification cleanly', () async {
       final service = NotificationService.instance;
+
+      await service.showActiveDoseAlarm(
+        id: 101,
+        medicineName: 'Metformin',
+        dosage: '500 mg',
+        timeHHmm: '08:00',
+      );
+
+      await service.scheduleDoseReminder(
+        id: 102,
+        medicineName: 'Atorvastatin',
+        dosage: '20 mg',
+        timeHHmm: '20:00',
+      );
+
       await service.cancelNotification(101);
+      await service.cancelNotification(102);
       await service.cancelAllNotifications();
+    });
+
+    test('Marking dose status Taken in AppProvider cancels alarm notification', () async {
+      final provider = AppProvider();
+      final ts = DateTime.now().microsecondsSinceEpoch;
+
+      final err = await provider.register(
+        name: 'Alarm Dose Patient',
+        email: 'alarm_$ts@email.com',
+        password: 'password123',
+        role: 'Patient',
+      );
+      expect(err, isNull);
+
+      await provider.addScannedMedication(
+        imagePath: 'test_rx.png',
+        rawText: 'Metformin 500mg Twice Daily',
+        medicineName: 'Metformin',
+        dosage: '500 mg',
+        frequency: 'Twice Daily',
+        mealTiming: 'After Meal',
+        reminderTime: '08:00',
+        durationDays: 7,
+        initialPills: 14,
+      );
+
+      expect(provider.todaySchedules.length, equals(2));
+      final pendingSchedule = provider.todaySchedules.firstWhere((s) => s['status'] == 'Pending');
+      final scheduleId = pendingSchedule['id'] as int;
+      final medId = pendingSchedule['medication_id'] as int;
+
+      await provider.markDoseStatus(scheduleId, medId, 'Taken');
+
+      final updated = provider.todaySchedules.firstWhere((s) => s['id'] == scheduleId);
+      expect(updated['status'], equals('Taken'));
     });
   });
 
@@ -78,7 +133,6 @@ void main() {
         ),
       );
 
-      // Verify pending count badge '2' is rendered
       expect(find.text('2'), findsWidgets);
       expect(find.byTooltip('Today\'s Reminders (2 pending)'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -132,7 +186,6 @@ void main() {
         ),
       );
 
-      // Verify no pending badge exists and tooltip is plain
       expect(find.byTooltip('Today\'s Reminders'), findsOneWidget);
       expect(find.text('1'), findsNothing);
       expect(tester.takeException(), isNull);

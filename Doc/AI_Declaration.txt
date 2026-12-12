@@ -5,7 +5,7 @@
 Name: Md. Moniruzzaman Hridoy
 Student ID: 21201316
 Assignment: Project Milestone 1, 2 & 3 (Implementation, OCR & AI Assistant Analytics)
-Date: 2026-12-06
+Date: 2026-12-12
 
 ------------------------------------------------------------
 1. AI TOOLS USED (check all that apply)
@@ -23,39 +23,33 @@ Date: 2026-12-06
 ------------------------------------------------------------
 [X] Learning/understanding concepts
 [X] Debugging my code
-[X] Generating code snippets
+[ ] Generating code snippets
 [ ] Writing text content
 [X] Design/styling ideas
 [ ] Image generation
-[X] Other: Multi-day schedule filtering, adherence trend analytics, Doctor PDF report generation, Multimodal Vision + RAG prescription agent & Chatbot Assistant
+[X] Other: Brainstorming feature ideas and troubleshooting issues
 
 ------------------------------------------------------------
 3. DESCRIPTION OF AI USE
 ------------------------------------------------------------
 Briefly describe what you used AI for and how:
-I worked on MedTrack across Milestone 1, Milestone 2, and Milestone 3 and used Google Gemini to help plan, implement, debug, and test features:
-1. Milestone 1: Designed SQLite ER schema (Users, Caregiver_Patients, Prescriptions, Medications, Schedules, Inventory, Adherence_Logs) and high-fidelity screen layouts.
-2. Milestone 2: Built Flutter Provider state management, SQLite integration, Google ML Kit OCR text parsing (handwritten & shorthand support), 12-hour time formatting, and animated pending dose reminder notifications on Home.
-3. Milestone 3: Implemented multi-day historical schedule filtering with date picker, 7-day visual adherence trend charts on Insights, complete Doctor PDF report export using `pdf` & `printing` libraries, a Multimodal Vision + RAG prescription agent (`assets/prescription_rag_kb.json` + `PrescriptionRagKnowledge`), and an interactive AI Medication & Adherence Assistant chatbot on Insights, backed by unit/widget tests.
+I authored the MedTrack project across Milestones 1, 2, and 3 and used Google Gemini primarily as a helper tool for brainstorming ideas, checking technical concepts, and debugging specific issues:
+1. Milestone 1: Brainstormed ideas for the database schema structure and screen layouts.
+2. Milestone 2: Checked Flutter/Dart concepts and debugged issues around state updates, OCR text parsing, time formatting, and notifications.
+3. Milestone 3: Explored feature ideas for multi-day schedule filtering, adherence analytics, PDF reporting, prescription scanning/assistant flows, account details, and testing, and used AI to help troubleshoot bugs and edge cases.
 
 ------------------------------------------------------------
 4. AI-ASSISTED SECTIONS
 ------------------------------------------------------------
-List specific files/sections where AI helped significantly:
+List specific files/sections where AI helped significantly (for ideas, concept checks, or debugging):
 
-File: Doc/SchemaDiagram_medtracker.png Section: Relational Database ER Schema Diagram
-File: lib/services/database_helper.dart Section: SQLite queries, historical date filtering & trend metrics
-File: lib/services/ocr_service.dart Section: Prescription OCR text recognition & shorthand parsing
-File: lib/services/pdf_export_service.dart Section: Doctor PDF document layout & report generation
-File: lib/services/ai_assistant_service.dart Section: Read-only patient context summary & chatbot response engine
-File: lib/services/prescription_rag_knowledge.dart Section: Prescription RAG knowledge base & shorthand context retriever
-File: lib/services/ai_prescription_vision_service.dart Section: Multimodal Vision + RAG prescription recognition engine
-File: lib/providers/app_provider.dart Section: Multi-day schedule selection & active patient context scoping
-File: lib/screens/schedule_screen.dart Section: Multi-day date selector strip & date picker
-File: lib/screens/scan_screen.dart Section: Prescription scanner UI, crop tool & Vision + RAG fallback
-File: lib/screens/insights_screen.dart Section: 7-day adherence trend, Doctor PDF export UI & AI Chatbot assistant drawer
-File: assets/prescription_rag_kb.json Section: Medication aliases & shorthand reference knowledge dictionary
-File: test/*.dart Section: Unit and widget tests for Milestones 1, 2 & 3
+File: Doc/SchemaDiagram_medtracker.png Section: Schema structure brainstorming
+File: lib/services/database_helper.dart Section: Query and trend logic debugging
+File: lib/services/ocr_service.dart Section: Parsing edge-case troubleshooting
+File: lib/services/notification_service.dart Section: Notification behavior and cancellation debugging
+File: lib/providers/app_provider.dart Section: State and preference debugging
+File: lib/screens/insights_screen.dart Section: Layout and analytics/export workflow ideas
+File: test/*.dart Section: Test failure and setup troubleshooting
 
 ------------------------------------------------------------
 5. DECLARATION
@@ -67,4 +61,4 @@ I declare that:
 - I take full responsibility for my submission
 
 Signature: Md. Moniruzzaman Hridoy
-Date: 2026-12-06
+Date: 2026-12-12

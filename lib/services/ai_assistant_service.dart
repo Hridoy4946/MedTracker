@@ -16,7 +16,7 @@ class AiChatMessage {
 
 class AiAssistantService {
   static const String medicalDisclaimer =
-      'ℹ️ Disclaimer: MedTrack AI Assistant organizes your schedule and stock. It does not replace professional medical diagnosis or doctor advice.';
+      'ℹ️ Disclaimer: MedTracker AI Assistant organizes your schedule and stock. It does not replace professional medical diagnosis or doctor advice.';
 
   Future<String> askAssistant({
     required String query,
@@ -98,7 +98,7 @@ $medicalDisclaimer''';
     final activeMedsCount = inventoryItems.length;
 
     return '''
-Hello! I am $patientName's MedTrack AI Assistant (ID: #$patientId).
+Hello! I am $patientName's MedTracker AI Assistant (ID: #$patientId).
 
 Current Adherence & Cabinet Snapshot:
 • Active Cabinet Medications: $activeMedsCount items

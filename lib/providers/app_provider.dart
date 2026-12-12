@@ -10,14 +10,16 @@ import '../theme/app_theme.dart';
 class AppProvider extends ChangeNotifier {
   Map<String, dynamic>? currentUser;
   Map<String, dynamic>? linkedPatient;
+  Map<String, dynamic>? linkedCaregiver;
   List<Map<String, dynamic>> todaySchedules = [];
   List<Map<String, dynamic>> selectedDateSchedules = [];
   List<Map<String, dynamic>> inventoryItems = [];
   List<DailyAdherenceMetric> weeklyAdherenceTrend = [];
+  Map<int, bool> caregiverAlertPreferences = {};
   DateTime selectedScheduleDate = DateTime.now();
   bool isLoading = false;
 
-  String _hashPassword(String input) => base64Encode(utf8.encode('medtrack:$input'));
+  String _hashPassword(String input) => base64Encode(utf8.encode('medtracker:$input'));
 
   int get activePatientId {
     if (currentUser == null) return 0;
@@ -25,6 +27,17 @@ class AppProvider extends ChangeNotifier {
       return linkedPatient!['id'] as int;
     }
     return currentUser!['id'] as int;
+  }
+
+  bool getCaregiverAlertEnabled(int patientId) {
+    return caregiverAlertPreferences[patientId] ?? true;
+  }
+
+  Future<void> setCaregiverAlertEnabled(int patientId, bool enabled) async {
+    caregiverAlertPreferences[patientId] = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('caregiver_alert_enabled_$patientId', enabled);
+    notifyListeners();
   }
 
   Future<void> restoreSession() async {
@@ -130,10 +143,12 @@ class AppProvider extends ChangeNotifier {
     } catch (_) {}
     currentUser = null;
     linkedPatient = null;
+    linkedCaregiver = null;
     todaySchedules = [];
     selectedDateSchedules = [];
     inventoryItems = [];
     weeklyAdherenceTrend = [];
+    caregiverAlertPreferences.clear();
     notifyListeners();
   }
 
@@ -155,6 +170,14 @@ class AppProvider extends ChangeNotifier {
     final db = await DatabaseHelper.instance.database;
     final targetPatientId = activePatientId;
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+    final prefs = await SharedPreferences.getInstance();
+    final savedAlertPref = prefs.getBool('caregiver_alert_enabled_$targetPatientId');
+    if (savedAlertPref != null) {
+      caregiverAlertPreferences[targetPatientId] = savedAlertPref;
+    }
+
+    linkedCaregiver = await DatabaseHelper.instance.getLinkedCaregiverForPatient(targetPatientId);
 
     todaySchedules = await db.rawQuery('''
       SELECT s.id, s.medication_id, s.scheduled_time, s.status, s.taken_at,

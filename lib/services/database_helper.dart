@@ -24,7 +24,7 @@ class DatabaseHelper {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('medtrack.db');
+    _database = await _initDB('medtracker.db');
     return _database!;
   }
 
@@ -163,6 +163,17 @@ class DatabaseHelper {
       JOIN USERS u ON cp.patient_id = u.id
       WHERE cp.caregiver_id = ?
     ''', [caregiverId]);
+    return rows.isNotEmpty ? rows.first : null;
+  }
+
+  Future<Map<String, dynamic>?> getLinkedCaregiverForPatient(int patientId) async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT u.id, u.name, u.email, u.role
+      FROM CAREGIVER_PATIENTS cp
+      JOIN USERS u ON cp.caregiver_id = u.id
+      WHERE cp.patient_id = ?
+    ''', [patientId]);
     return rows.isNotEmpty ? rows.first : null;
   }
 

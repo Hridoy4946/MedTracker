@@ -103,7 +103,7 @@ class _AuthScreenState extends State<AuthScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'MedTrack',
+                          'MedTracker',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
@@ -266,7 +266,7 @@ class _AuthScreenState extends State<AuthScreen> {
                           children: [
                             Flexible(
                               child: Text(
-                                _isRegister ? 'Create MedTrack Account' : 'Sign in to MedTrack',
+                                _isRegister ? 'Create MedTracker Account' : 'Sign in to MedTracker',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),

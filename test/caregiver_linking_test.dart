@@ -45,7 +45,6 @@ void main() {
       final provider = AppProvider();
       final ts = DateTime.now().microsecondsSinceEpoch;
 
-      // Register Patient first
       final patientErr = await provider.register(
         name: 'Patient John Pass',
         email: 'john.pass_$ts@email.com',
@@ -57,7 +56,6 @@ void main() {
 
       await provider.logout();
 
-      // Register Caregiver with patientId
       final caregiverErr = await provider.register(
         name: 'Caregiver Sarah Pass',
         email: 'sarah.pass_$ts@email.com',

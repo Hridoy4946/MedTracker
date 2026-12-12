@@ -15,19 +15,19 @@ void main() async {
   runApp(
     ChangeNotifierProvider.value(
       value: provider,
-      child: const MedTrackApp(),
+      child: const MedTrackerApp(),
     ),
   );
 }
 
-class MedTrackApp extends StatelessWidget {
-  const MedTrackApp({super.key});
+class MedTrackerApp extends StatelessWidget {
+  const MedTrackerApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AppProvider>().currentUser;
     return MaterialApp(
-      title: 'MedTrack',
+      title: 'MedTracker',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       home: user == null ? const AuthScreen() : const MainShell(),

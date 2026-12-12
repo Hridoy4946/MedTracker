@@ -68,7 +68,7 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('GET STARTED WITH MEDTRACK'), findsOneWidget);
+      expect(find.textContaining('GET STARTED WITH MEDTRACKER'), findsOneWidget);
       expect(find.textContaining('Scan your prescription to build your plan'), findsOneWidget);
       expect(find.text('Scan Prescription Now'), findsOneWidget);
       expect(find.text('0%'), findsOneWidget);

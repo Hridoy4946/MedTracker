@@ -65,7 +65,7 @@ void main() {
       );
 
       expect(res, contains('Metformin (500 mg) at 8:00 PM'));
-      expect(res, contains('Disclaimer: MedTrack AI Assistant'));
+      expect(res, contains('Disclaimer: MedTracker AI Assistant'));
     });
 
     test('Queries low stock medicines and alerts user', () async {
@@ -82,7 +82,7 @@ void main() {
 
       expect(res, contains('Low Stock Alert for Alex Morgan'));
       expect(res, contains('Metformin (500 mg): 5 tablets left'));
-      expect(res, contains('Disclaimer: MedTrack AI Assistant'));
+      expect(res, contains('Disclaimer: MedTracker AI Assistant'));
     });
 
     test('Queries 7-day adherence summary', () async {
@@ -99,7 +99,7 @@ void main() {
 
       expect(res, contains('Today\'s Compliance: 50%'));
       expect(res, contains('50% (1/2)'));
-      expect(res, contains('Disclaimer: MedTrack AI Assistant'));
+      expect(res, contains('Disclaimer: MedTracker AI Assistant'));
     });
 
     test('Queries shorthand and meal timing help', () async {
@@ -121,7 +121,7 @@ void main() {
   });
 
   group('InsightsScreen AI Assistant Chat Widget Tests', () {
-    testWidgets('Renders MedTrack AI Assistant chat section and handles prompt chips on 412x915 layout',
+    testWidgets('Renders MedTracker AI Assistant chat section and handles prompt chips on 412x915 layout',
         (WidgetTester tester) async {
       final provider = AppProvider();
       provider.currentUser = {
@@ -168,12 +168,11 @@ void main() {
         ),
       );
 
-      expect(find.text('MedTrack AI Assistant'), findsOneWidget);
+      expect(find.text('MedTracker AI Assistant'), findsOneWidget);
       expect(find.text('READ-ONLY CONTEXT'), findsOneWidget);
       expect(find.text('Remaining doses today'), findsOneWidget);
       expect(find.text('Low-stock medicines'), findsOneWidget);
 
-      // Tap quick prompt chip 'Remaining doses today'
       await tester.tap(find.text('Remaining doses today'));
       await tester.pumpAndSettle();
 

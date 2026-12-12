@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../services/ai_config.dart';
 import '../services/ocr_service.dart';
 import '../services/prescription_rag_knowledge.dart';
 
@@ -31,15 +32,8 @@ class AiPrescriptionVisionService {
   }) async {
     await _ensureRagInitialized();
 
-    final effectiveApiKey = apiKey ??
-        const String.fromEnvironment(
-          'GEMINI_API_KEY',
-          defaultValue: '',
-        );
-    final modelName = const String.fromEnvironment(
-      'GEMINI_MODEL',
-      defaultValue: 'gemini-3.5-flash-lite',
-    );
+    final effectiveApiKey = AiConfig.resolveApiKey(apiKey);
+    final modelName = AiConfig.resolveModel(null);
 
     final ragContext = _ragKnowledge.retrieveContext(rawOcrTextHint: rawOcrTextHint ?? '');
     String? lastErrorDiagnostic;
